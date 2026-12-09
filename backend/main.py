@@ -2,6 +2,7 @@ import asyncio
 import contextlib
 import logging
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from contextlib import asynccontextmanager
@@ -49,6 +50,9 @@ async def initialize_database(app: FastAPI):
             await seed_data()
         app.state.db_ready = True
         app.state.db_error = None
+        ready_event = getattr(app.state, "db_ready_event", None)
+        if ready_event is not None:
+            ready_event.set()
         logger.info("Database initialization complete")
     except Exception as exc:
         app.state.db_ready = False
@@ -60,19 +64,16 @@ async def initialize_database(app: FastAPI):
 async def lifespan(app: FastAPI):
     app.state.db_ready = False
     app.state.db_error = None
-
-    # Finish database initialization before Uvicorn completes ASGI startup.
-    # Previously this ran in the background, allowing Render's /health probe
-    # and the frontend's first API calls to arrive while PostgreSQL was still
-    # waking up, which produced temporary 503 responses on an otherwise healthy
-    # service. The health endpoint remains readiness-aware: a real DB failure
-    # still returns 503 instead of being hidden.
-    await initialize_database(app)
-
-    # Start reminder processing only after the database initialization attempt.
+    app.state.db_ready_event = asyncio.Event()
+    app.state.db_init_task = asyncio.create_task(initialize_database(app))
     app.state.reminder_task = asyncio.create_task(reminder_worker())
     yield
 
+    db_task = getattr(app.state, "db_init_task", None)
+    if db_task and not db_task.done():
+        db_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await db_task
     reminder_task = getattr(app.state, "reminder_task", None)
     if reminder_task and not reminder_task.done():
         reminder_task.cancel()
@@ -89,6 +90,30 @@ app = FastAPI(
     docs_url="/docs",
     redoc_url="/redoc",
 )
+
+@app.middleware("http")
+async def wait_for_database_initialization(request, call_next):
+    # Keep the process and Render liveness probe responsive during startup,
+    # while protecting real API routes from touching tables before PostgreSQL
+    # initialization has finished.
+    path = request.url.path
+    if path.startswith("/api/v1/") and path not in {"/api/v1/health", "/api/v1/ready"}:
+        ready_event = getattr(app.state, "db_ready_event", None)
+        if ready_event is not None and not ready_event.is_set():
+            if getattr(app.state, "db_error", None):
+                return JSONResponse(
+                    status_code=503,
+                    content={"detail": "StudentOS database is unavailable. Please retry later."},
+                )
+            try:
+                await asyncio.wait_for(ready_event.wait(), timeout=12)
+            except asyncio.TimeoutError:
+                return JSONResponse(
+                    status_code=503,
+                    content={"detail": "StudentOS database is still starting. Please retry shortly."},
+                )
+    return await call_next(request)
+
 
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
@@ -113,15 +138,12 @@ def require_database_ready() -> None:
 @app.get("/health")
 @app.get("/api/v1/health")
 async def health():
-    # Render uses /health. The app only completes startup after the database
-    # initialization attempt, so a 200 here means the API and its DB are ready.
-    require_database_ready()
+    # Liveness must stay responsive while PostgreSQL is initializing.
+    # Use /ready for a database-aware readiness check.
     return {
         "status": "healthy",
         "version": "1.0.0",
-        "database": settings.DATABASE_URL.split("://")[0],
-        "database_ready": True,
-        "database_error": None,
+        "database_ready": bool(getattr(app.state, "db_ready", False)),
     }
 
 
