@@ -60,14 +60,19 @@ async def initialize_database(app: FastAPI):
 async def lifespan(app: FastAPI):
     app.state.db_ready = False
     app.state.db_error = None
-    app.state.db_init_task = asyncio.create_task(initialize_database(app))
+
+    # Finish database initialization before Uvicorn completes ASGI startup.
+    # Previously this ran in the background, allowing Render's /health probe
+    # and the frontend's first API calls to arrive while PostgreSQL was still
+    # waking up, which produced temporary 503 responses on an otherwise healthy
+    # service. The health endpoint remains readiness-aware: a real DB failure
+    # still returns 503 instead of being hidden.
+    await initialize_database(app)
+
+    # Start reminder processing only after the database initialization attempt.
     app.state.reminder_task = asyncio.create_task(reminder_worker())
     yield
-    task = getattr(app.state, "db_init_task", None)
-    if task and not task.done():
-        task.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await task
+
     reminder_task = getattr(app.state, "reminder_task", None)
     if reminder_task and not reminder_task.done():
         reminder_task.cancel()
@@ -108,9 +113,8 @@ def require_database_ready() -> None:
 @app.get("/health")
 @app.get("/api/v1/health")
 async def health():
-    # Render's existing service setting still uses /health. Keep that path
-    # readiness-aware as well as /ready so failed database initialization
-    # cannot be reported as a healthy production service.
+    # Render uses /health. The app only completes startup after the database
+    # initialization attempt, so a 200 here means the API and its DB are ready.
     require_database_ready()
     return {
         "status": "healthy",
