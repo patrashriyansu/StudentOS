@@ -168,3 +168,34 @@ deployment workflow is manual-only; configure its credentials before running it.
 - **Accent**: #00D4FF (Cyan)
 - **Font**: Outfit (Google Fonts)
 - **Style**: Glassmorphism, frosted cards, gradient buttons
+
+
+---
+
+## 🤖 Open Agentic Campus (Cognizant Open Agentic Web)
+
+The `agentic-web-challenge` branch adds a browser-executed Open Agentic Web network to the React StudentOS frontend.
+
+- **Agentic Campus UI:** `/agentic` (student account required)
+- **Agents:** Campus Coordinator, Academic Advisor and Study Planner
+- **Local actions:** read the signed-in student's own academic snapshot, search their own study-document excerpts, and generate a non-persistent timetable-aware study plan.
+- **Public peer bridge:** exposes a non-personal capability directory only; it does not expose private student data.
+- **Browser runtime:** pinned Cognizant AI Labs Agentic Web runtime, with the upstream Apache-2.0 license retained.
+
+### Build and validate the agent network
+
+Requires Node.js 22 or newer:
+
+```bash
+cd frontend
+npm install
+npm run agentic:build
+npm run agentic:check
+npm test
+npm run lint
+npm run build
+```
+
+See [Open Agentic Web architecture](docs/OPEN_AGENTIC_WEB.md), [competition-period changelog](docs/AGENTIC_CHANGELOG.md), and the [validation checklist](docs/AGENTIC_VALIDATION.md).
+
+**Current limitations:** this initial branch does not yet call an external peer network or host a public MCP server. All currently registered local website actions are read-only. Complete the hosted browser, CORS and cross-origin bridge tests in the validation checklist before describing the project as submission-ready.

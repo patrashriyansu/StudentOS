@@ -16,6 +16,7 @@ import Academics from './pages/Academics'
 import Coding from './pages/Coding'
 import Placements from './pages/Placements'
 import AIAssistant from './pages/AIAssistant'
+import AgenticCampus from './pages/AgenticCampus'
 import Wellness from './pages/Wellness'
 import Profile from './pages/Profile'
 import Analytics from './pages/Analytics'
@@ -113,6 +114,7 @@ export default function App() {
         <Route path="coding" element={<RoleRoute allowedRoles={studentOnly}><Coding /></RoleRoute>} />
         <Route path="placements" element={<RoleRoute allowedRoles={studentOnly}><Placements /></RoleRoute>} />
         <Route path="ai" element={<AIAssistant />} />
+        <Route path="agentic" element={<RoleRoute allowedRoles={studentOnly}><AgenticCampus /></RoleRoute>} />
         <Route path="wellness" element={<RoleRoute allowedRoles={studentOnly}><Wellness /></RoleRoute>} />
         <Route path="profile" element={<Profile />} />
         <Route path="analytics" element={<RoleRoute allowedRoles={studentOnly}><Analytics /></RoleRoute>} />
