@@ -2,7 +2,7 @@
   "metadata": {
     "description": "A privacy-conscious campus assistant that reads the signed-in student's own StudentOS academic records, searches personal study documents and creates timetable-aware study plans.",
     "sample_queries": [
-      "Summarize my current attendance, assignments and upcoming exams.",
+      "Summarize my current attendance, pending assignments and upcoming exams.",
       "Search my uploaded study notes for process synchronization.",
       "Create a five-day study plan that avoids my saved timetable.",
       "Can you change my grades or mark my attendance?"
