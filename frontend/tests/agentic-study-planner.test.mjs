@@ -55,6 +55,25 @@ test("reports tasks that cannot fit inside the requested time budget", () => {
   assert.ok(plan.unplanned_tasks.length > 0);
 });
 
+test("does not let a nearly-finished task block other work in later free intervals", () => {
+  const snapshot = {
+    timetable: [{ day_of_week: 0, subject_name: "Class", start_time: "17:40", end_time: "18:00" }],
+    assignments: [{ id: 1, title: "Short-window assignment", subject: "OS", due_date: "2026-12-15", status: "pending" }],
+    exams: [{ id: 2, subject: "DBMS", exam_type: "Exam", date: "2026-12-18" }],
+    subjects: [],
+  };
+  const plan = buildStudyPlan({
+    ...input,
+    available_from: "17:00",
+    available_until: "20:00",
+    daily_study_minutes: 100,
+  }, snapshot, now);
+  assert.equal(plan.days[0].sessions.length, 2);
+  assert.equal(plan.days[0].sessions[0].duration_minutes, 40);
+  assert.equal(plan.days[0].sessions[1].title, "Prepare for Exam: DBMS");
+  assert.equal(plan.unplanned_tasks[0].remaining_minutes, 10);
+});
+
 test("rejects invalid planning windows and unsafe ranges", () => {
   assert.throws(() => buildStudyPlan({ ...input, available_from: "21:00", available_until: "18:00" }, {}, now), /later than/);
   assert.throws(() => buildStudyPlan({ ...input, days_ahead: 30 }, {}, now), /between 1 and 14/);

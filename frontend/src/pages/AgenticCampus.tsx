@@ -5,10 +5,10 @@ import { buildStudyPlan } from '../agentic/studyPlanner.mjs'
 
 type AcademicSnapshot = {
   fetched_at: string
-  subjects: Array<Record<string, unknown>>
-  timetable: Array<Record<string, unknown>>
-  assignments: Array<Record<string, unknown>>
-  exams: Array<Record<string, unknown>>
+  subjects: Array<{ id?: number; name?: string; attendance?: number; code?: string | null; semester?: number | null; total_classes?: number; attended_classes?: number }>
+  timetable: Array<{ day_of_week: number; subject_name?: string; start_time: string; end_time: string; room?: string | null }>
+  assignments: Array<{ id?: number; title?: string; subject?: string; due_date?: string; status?: string; grade?: string | null }>
+  exams: Array<{ id?: number; subject?: string; exam_type?: string; date?: string; syllabus?: string | null }>
   attendance_streak: number
 }
 
