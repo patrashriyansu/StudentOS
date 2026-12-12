@@ -1,0 +1,80 @@
+{
+  "brand": "StudentOS Agentic Campus",
+  "networks": [
+    {
+      "name": "studentos_campus",
+      "front_man": "campus_coordinator",
+      "hocon": "./studentos_campus.network.json",
+      "description": "Ask StudentOS agents to inspect your own academic records, search your study documents and prepare a timetable-aware study plan.",
+      "tags": [
+        "education",
+        "campus",
+        "student-assistant",
+        "agentic-web"
+      ],
+      "sample_queries": [
+        "Summarize my current attendance, pending assignments and upcoming exams.",
+        "Search my uploaded study notes for process synchronization.",
+        "Create a five-day study plan that avoids my saved timetable.",
+        "Can you change my grades or mark attendance?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Outbound peer access is disabled in this initial release. Public capability information is shared through the read-only action bridge; private student actions are local-only."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "studentos_campus",
+    "front_man": "campus_coordinator",
+    "available": false,
+    "reason": "StudentOS currently publishes a static browser network and action bridge; it does not claim to host a public MCP server."
+  },
+  "theme": {
+    "primary": "#6C63FF"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "studentos_campus",
+        "front_man": "campus_coordinator",
+        "aliases": [
+          "studentos_campus",
+          "campus_coordinator"
+        ],
+        "url": "studentos_campus"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_academic_snapshot",
+      "search_study_documents",
+      "build_study_plan"
+    ]
+  }
+}

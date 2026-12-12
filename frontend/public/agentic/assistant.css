@@ -1,0 +1,47 @@
+/* StudentOS theme adapter for the Cognizant Agentic Web browser runtime. */
+#agent-app {
+  --ns-font: Inter, system-ui, sans-serif;
+  --ns-bg: var(--app-panel, #ffffff);
+  --ns-fg: var(--app-text, #17213f);
+  --ns-primary: #6c63ff;
+  --ns-accent: #00a9c7;
+  --ns-border: var(--app-border, #e1e6f1);
+  --ns-panelbg: var(--app-panel, #ffffff);
+  --ns-msgbg: var(--app-panel-muted, #f7f8fd);
+  --ns-muted: var(--app-muted, #64708a);
+  color: var(--app-text, #17213f);
+  width: 100%;
+  min-width: 0;
+}
+#agent-app .ns-chat { background: var(--ns-bg); color: var(--ns-fg); }
+#agent-app .ns-header { flex-wrap: wrap; }
+#agent-app button { margin: 0; }
+#agent-app input[type="checkbox"],
+#agent-app input[type="radio"] { width: auto; }
+#agent-app .ns-settings-body label { margin: 4px 0; font-weight: 400; }
+#agent-app .ns-widget label { margin: 0; }
+#agent-app .ns-w-radio label,
+#agent-app .ns-w-multi label,
+#agent-app .ns-w-toggle { font-weight: 400; }
+#agent-app .ns-w-choice { color: var(--ns-fg); }
+#agent-app .ns-msg { overflow-wrap: anywhere; }
+#agent-app .ns-consent { background: #fffbeb; }
+#agent-app .ns-consent-actions { flex-wrap: wrap; }
+#agent-app .ns-consent-actions button { white-space: nowrap; }
+#agent-app .ns-devtoggle:not(.on):hover,
+#agent-app .ns-modal-close:hover { background: transparent; }
+#agent-app .ns-action-status { color: var(--ns-muted); }
+body > dialog h2 { margin: 0 0 12px; font: 700 1.25em system-ui, sans-serif; }
+body > dialog button { margin-right: 8px; }
+@media (max-width: 760px) {
+  #agent-app .ns-header { align-items: stretch; }
+  #agent-app .ns-consent-actions { gap: 8px; }
+}
+:root[data-theme="dark"] #agent-app {
+  --ns-bg: #0e0e24;
+  --ns-fg: #f7f7ff;
+  --ns-panelbg: #0e0e24;
+  --ns-msgbg: #141430;
+  --ns-muted: #9ca3af;
+  --ns-border: #2a2a3e;
+}

@@ -5,7 +5,7 @@ import { api } from '../../services/api'
 import { useAuth } from '../../hooks/useAuth'
 import ThemeControl from '../theme/ThemeControl'
 import {
-  LayoutDashboard, BookOpen, Code, Briefcase, Heart,
+  LayoutDashboard, BookOpen, Code, Briefcase, Heart, Workflow,
   Wallet, Bell, BarChart3, User, LogOut, Menu, X,
   GraduationCap, Settings, Search, Sparkles, Users,
   Shield, ClipboardList, CheckCircle2, Calendar, Target, CheckSquare, MessageSquare,
@@ -34,6 +34,7 @@ const mainNav = [
   { to: '/placements',    icon: Briefcase,         label: 'Placement Hub' },
   { to: '/wellness',      icon: Heart,             label: 'Wellness Hub' },
   { to: '/expenses',      icon: Wallet,            label: 'Finance Hub' },
+  { to: '/agentic',       icon: Workflow,          label: 'Agentic Campus' },
   { to: '/ai',            icon: Sparkles,          label: 'Chatbot' },
 ]
 
