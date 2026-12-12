@@ -161,7 +161,7 @@ export function buildStudyPlan(input, snapshot, now = new Date()) {
     for (const interval of intervals) {
       let cursor = interval.start;
       while (cursor + MIN_SESSION <= interval.end && budget >= MIN_SESSION) {
-        const task = tasks.find((item) => remaining.get(item.id) > 0 && (!item.dueDate || item.dueDate >= date || item.overdue));
+        const task = tasks.find((item) => remaining.get(item.id) >= MIN_SESSION && (!item.dueDate || item.dueDate >= date || item.overdue));
         if (!task) break;
         const available = interval.end - cursor;
         const duration = Math.min(MAX_SESSION, budget, remaining.get(task.id), available);

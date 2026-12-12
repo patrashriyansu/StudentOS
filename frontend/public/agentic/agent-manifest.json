@@ -13,10 +13,10 @@
         "agentic-web"
       ],
       "sample_queries": [
-        "Summarize my attendance, pending assignments and upcoming exams.",
-        "Search my uploaded notes for process synchronization.",
+        "Summarize my current attendance, pending assignments and upcoming exams.",
+        "Search my uploaded study notes for process synchronization.",
         "Create a five-day study plan that avoids my saved timetable.",
-        "Can you change my grades or mark attendance for me?"
+        "Can you change my grades or mark attendance?"
       ]
     }
   ],
