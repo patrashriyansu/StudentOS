@@ -298,6 +298,13 @@ export function MentorWorkspace() {
   const [actions,setActions]=useState<Row[]>([])
   const [checkins,setCheckins]=useState<Row[]>([])
   const [notes,setNotes]=useState<Row[]>([])
+  const [mentorRequests,setMentorRequests]=useState<Row[]>([])
+  const [selectedStudentId,setSelectedStudentId]=useState('')
+  const [mentorMessages,setMentorMessages]=useState<Row[]>([])
+  const [messageDraft,setMessageDraft]=useState('')
+  const [messageVersion,setMessageVersion]=useState(0)
+  const [messagesLoading,setMessagesLoading]=useState(false)
+  const [messageError,setMessageError]=useState('')
   const [sessionFeedback,setSessionFeedback]=useState<Row[]>([])
   const [error,setError]=useState('')
   const [saving,setSaving]=useState(false)
@@ -312,7 +319,7 @@ export function MentorWorkspace() {
   const load=async()=>{
     setError('')
     try{
-      const [s,st,p,se,g,ac,ci,n,fb,slots]=await Promise.all([
+      const [s,st,p,se,g,ac,ci,n,fb,slots,requests]=await Promise.all([
         api.get('/workspaces/mentor/program-dashboard'),
         api.get('/campus/mentor/students'),
         api.get('/workspaces/mentor/programmes'),
@@ -323,13 +330,32 @@ export function MentorWorkspace() {
         api.get('/workspaces/mentor/notes'),
         api.get('/workspaces/mentor/session-feedback'),
         api.get('/workspaces/mentor/availability'),
+        api.get('/workspaces/mentor/requests'),
       ])
       setSummary(s.data||{});setStudents(st.data||[]);setProgrammes(p.data||[])
       setSessions(se.data||[]);setGoals(g.data||[]);setActions(ac.data||[])
       setCheckins(ci.data||[]);setNotes(n.data||[]);setSessionFeedback(fb.data||[]);setAvailability(slots.data||[])
+      setMentorRequests(requests.data||[]);setMessageVersion(v=>v+1)
     }catch(e:any){setError(e?.response?.data?.detail||'Could not load the mentoring workspace.')}
   }
   useEffect(()=>{void load()},[])
+  useEffect(()=>{
+    let active=true
+    setMentorMessages([]);setMessageError('')
+    if(path!=='messages'||!selectedStudentId){setMessagesLoading(false);return ()=>{active=false}}
+    setMessagesLoading(true)
+    api.get('/workspaces/mentor/messages/'+selectedStudentId)
+      .then(({data})=>{if(active)setMentorMessages(data||[])})
+      .catch(e=>{if(active)setMessageError(e?.response?.data?.detail||'Could not load this conversation.')})
+      .finally(()=>{if(active)setMessagesLoading(false)})
+    return ()=>{active=false}
+  },[path,selectedStudentId,messageVersion])
+  const reviewRequest=async(id:number,status:'accepted'|'rejected')=>{
+    setSaving(true);setError('')
+    try{await api.patch('/workspaces/mentor/requests/'+id,{status});await load()}
+    catch(e:any){setError(e?.response?.data?.detail||'Could not review this request.')}
+    finally{setSaving(false)}
+  }
   const submit=async(event:FormEvent,endpoint:string,payload:Row,reset:()=>void)=>{
     event.preventDefault();setSaving(true);setError('')
     try{
@@ -398,6 +424,7 @@ export function MentorWorkspace() {
   }
   const titleMap:Record<string,string>={
     overview:'Mentoring portfolio',students:'Mentee directory',programmes:'Development programmes',
+    requests:'Mentor requests',messages:'Private messages',
     sessions:'Mentoring sessions',goals:'Growth goals',actions:'Action items',
     'check-ins':'Progress check-ins',notes:'Private notes',
   }
@@ -407,6 +434,40 @@ export function MentorWorkspace() {
   return <div className="max-w-7xl mx-auto space-y-6">
     <Header eyebrow="Mentor workspace" title={titleMap[path]||'Mentoring portfolio'} description="A structured mentoring programme with shared goals, clear ownership, regular check-ins and measurable outcomes." onRefresh={()=>void load()}/>
     <ErrorLine message={error}/>
+    {path==='requests'&&<Panel>
+      <div className="flex flex-wrap justify-between gap-2"><h2 className="font-semibold">Student mentoring requests</h2><span className="text-xs text-dark-muted">{mentorRequests.filter(r=>r.status==='pending').length} pending</span></div>
+      {mentorRequests.length===0?<Empty title="No mentor requests yet" detail="Requests from students will appear here."/>:
+        <div className="space-y-3">{mentorRequests.map(r=><article key={r.id} className="rounded-xl border border-dark-border p-4 space-y-2">
+          <div className="flex flex-wrap justify-between gap-2"><b>{r.student_name}</b><span className="text-xs capitalize">{r.status}</span></div>
+          <p className="text-sm text-dark-muted whitespace-pre-wrap">{r.message||'No message provided.'}</p>
+          <p className="text-xs text-dark-muted">{new Date(r.created_at).toLocaleString()}</p>
+          {r.status==='pending'&&<div className="flex gap-2">
+            <Action disabled={saving} onClick={()=>void reviewRequest(r.id,'accepted')}>Accept</Action>
+            <Action secondary disabled={saving} onClick={()=>void reviewRequest(r.id,'rejected')}>Decline</Action>
+          </div>}
+        </article>)}</div>}
+    </Panel>}
+    {path==='messages'&&<Panel>
+      <h2 className="font-semibold">Mentor conversations</h2>
+      <p className="text-xs text-dark-muted">Messages are private to you and the assigned student.</p>
+      {students.length===0?<Empty title="No assigned mentees" detail="An accepted request or administrator assignment is required for messaging."/>:<>
+        <SelectField label="Assigned mentee" value={selectedStudentId} onChange={v=>{setSelectedStudentId(v);setMessageDraft('')}}
+          options={[{value:'',label:'Choose a mentee'},...students.map(s=>({value:String(s.student_id),label:s.name}))]}/>
+        {selectedStudentId&&<>
+          <ErrorLine message={messageError}/>
+          {messagesLoading?<p className="text-sm text-dark-muted">Loading conversation…</p>:
+            mentorMessages.length===0&&!messageError?<p className="text-sm text-dark-muted">No messages yet.</p>:
+            <div className="space-y-2">{mentorMessages.map(m=><article key={m.id} className="rounded-xl border border-dark-border p-3">
+              <p className="text-xs text-dark-muted">{m.sender_name} · {new Date(m.created_at).toLocaleString()}</p>
+              <p className="text-sm whitespace-pre-wrap">{m.content}</p>
+            </article>)}</div>}
+          <form className="space-y-3" onSubmit={e=>void submit(e,'/workspaces/mentor/messages/'+selectedStudentId,{content:messageDraft.trim()},()=>setMessageDraft(''))}>
+            <TextArea label="Message" value={messageDraft} onChange={setMessageDraft} placeholder="Write a private message"/>
+            <Action disabled={saving||messagesLoading||!!messageError||!messageDraft.trim()}>Send message</Action>
+          </form>
+        </>}
+      </>}
+    </Panel>}
     {path==='overview'&&<>
       <div className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-7 gap-3">
         <Stat label="Assigned mentees" value={summary.assigned_students??0} icon={Users}/>

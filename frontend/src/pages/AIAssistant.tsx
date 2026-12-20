@@ -36,8 +36,9 @@ export default function AIAssistant() {
   const [conversationId, setConversationId] = useState<number | null>(null)
   const [conversations, setConversations] = useState<any[]>([])
   const [historyLoading, setHistoryLoading] = useState(false)
-  const [aiConfigured, setAiConfigured] = useState<boolean | null>(null)
+  const [aiAvailable, setAiAvailable] = useState<boolean | null>(null)
   const [aiStatusError, setAiStatusError] = useState('')
+  const [aiSetupMessage, setAiSetupMessage] = useState('')
 
 
   const loadConversations = async () => {
@@ -114,7 +115,10 @@ export default function AIAssistant() {
     let active = true
     api.get('/ai/status')
       .then(({ data }) => {
-        if (active) setAiConfigured(Boolean(data.configured))
+        if (active) {
+          setAiAvailable(Boolean(data.available))
+          setAiSetupMessage(data.message || '')
+        }
       })
       .catch((err) => {
         if (active) setAiStatusError(getFriendlyApiError(err, 'Could not check AI availability.'))
@@ -249,13 +253,13 @@ export default function AIAssistant() {
           </h1>
           <p className="text-dark-muted">Instant concept tutoring, smart summaries, adaptive quizzes & flashcards</p>
           <div className="mt-2 flex items-center gap-2 text-xs">
-            <span className={`inline-block h-2 w-2 rounded-full ${aiConfigured === true ? 'bg-emerald-400' : aiConfigured === false ? 'bg-amber-400' : 'bg-slate-400'}`} />
+            <span className={`inline-block h-2 w-2 rounded-full ${aiAvailable === true ? 'bg-emerald-400' : aiAvailable === false ? 'bg-amber-400' : 'bg-slate-400'}`} />
             <span className="text-dark-muted">
-              {aiConfigured === true ? 'AI provider connected' : aiConfigured === false ? 'AI setup required' : 'Checking AI connection…'}
+              {aiAvailable === true ? 'Gemini model available' : aiAvailable === false ? 'AI unavailable' : 'Checking AI connection…'}
             </span>
           </div>
-          {aiConfigured === false && (
-            <p className="mt-1 text-xs text-amber-300">Add GEMINI_API_KEY to the backend environment to enable AI responses.</p>
+          {aiAvailable === false && aiSetupMessage && (
+            <p className="mt-1 text-xs text-amber-300">{aiSetupMessage}</p>
           )}
           {aiStatusError && <p className="mt-1 text-xs text-rose-300">{aiStatusError}</p>}
         </div>

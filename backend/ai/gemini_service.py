@@ -3,6 +3,7 @@ import asyncio
 import json
 import logging
 import re
+import time
 from typing import Any
 
 from fastapi import HTTPException
@@ -27,6 +28,7 @@ GEMINI_MODEL_FALLBACKS = (
     "gemini-2.5-flash-lite",
 )
 _active_gemini_model: tuple[str, str] | None = None
+_availability_cache: tuple[tuple[str, str], float, dict[str, Any]] | None = None
 
 
 def _normalize_model_name(value: str) -> str:
@@ -75,7 +77,7 @@ async def _list_available_generate_content_models(client: Any) -> set[str]:
         actions = getattr(model, "supported_actions", None)
         if not name.startswith("gemini-"):
             return
-        if actions and not any(str(action).lower() == "generatecontent" for action in actions):
+        if not actions or not any(str(action).replace("_", "").lower() == "generatecontent" for action in actions):
             return
         available.add(name)
 
@@ -135,32 +137,71 @@ async def _generate_content_with_model_fallback(
             raise
 
         available_models = await _list_available_generate_content_models(client)
-        fallback_model = _select_fallback_model(configured_model, available_models)
-        if not fallback_model:
-            _active_gemini_model = None
-            raise RuntimeError(
-                f"The configured Gemini model ({configured_model}) is unavailable and this API key "
-                "does not list another model with generateContent access. Check that GEMINI_API_KEY "
-                "belongs to a Google AI Studio project with Gemini Developer API access, then set "
-                "GEMINI_MODEL to one of that key's listed models."
-            ) from first_error
+        attempted = {model_to_use}
+        while True:
+            remaining = available_models - attempted
+            fallback_model = (
+                configured_model if configured_model in remaining
+                else _select_fallback_model(configured_model, remaining)
+            )
+            if not fallback_model:
+                _active_gemini_model = None
+                raise RuntimeError(
+                    f"The configured Gemini model ({configured_model}) is unavailable and this API key "
+                    "does not list another model with generateContent access. Check that GEMINI_API_KEY "
+                    "belongs to a Google AI Studio project with Gemini Developer API access, then set "
+                    "GEMINI_MODEL to one of that key's listed models."
+                ) from first_error
 
-        logger.warning(
-            "Configured Gemini model %s is unavailable; using accessible fallback %s",
-            configured_model,
-            fallback_model,
-        )
-        try:
-            response = await generate(fallback_model)
-        except Exception:
-            _active_gemini_model = None
-            raise
-        _active_gemini_model = (configured_model, fallback_model)
-        return response
+            attempted.add(fallback_model)
+            try:
+                response = await generate(fallback_model)
+            except Exception as fallback_error:
+                if not _is_model_unavailable_error(fallback_error):
+                    _active_gemini_model = None
+                    raise
+                continue
+            logger.warning("Gemini model %s is unavailable; using %s", model_to_use, fallback_model)
+            _active_gemini_model = (configured_model, fallback_model)
+            return response
 
 
 def gemini_is_configured() -> bool:
     return bool(settings.GEMINI_API_KEY and settings.GEMINI_API_KEY.strip())
+
+
+async def _discover_gemini_models() -> set[str]:
+    from google import genai
+
+    async with genai.Client(api_key=settings.GEMINI_API_KEY).aio as client:
+        return await _list_available_generate_content_models(client)
+
+
+async def gemini_availability() -> dict[str, Any]:
+    """Check model-list access without sending a student prompt to the provider."""
+    global _availability_cache
+    if not gemini_is_configured():
+        return {"configured": False, "available": False,
+                "message": "Add GEMINI_API_KEY to the backend environment to enable AI responses."}
+
+    cache_key = (settings.GEMINI_API_KEY, settings.GEMINI_MODEL)
+    if _availability_cache and _availability_cache[0] == cache_key and time.monotonic() < _availability_cache[1]:
+        return _availability_cache[2]
+
+    try:
+        models = await asyncio.wait_for(_discover_gemini_models(), timeout=8)
+        configured_model = _normalize_model_name(settings.GEMINI_MODEL or "gemini-3.8-flash")
+        available = configured_model in models or _select_fallback_model(configured_model, models) is not None
+        message = "" if available else (
+            "No Gemini text-generation model is available to this API key. "
+            "Check GEMINI_API_KEY and GEMINI_MODEL on the backend."
+        )
+    except Exception:
+        available = False
+        message = "Could not verify Gemini access. Check the backend API key and provider configuration."
+    result = {"configured": True, "available": available, "message": message}
+    _availability_cache = (cache_key, time.monotonic() + 60, result)
+    return result
 
 
 async def _generate_text(
