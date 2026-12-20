@@ -9,7 +9,7 @@ from sqlalchemy import select
 from backend.core.database import get_db
 from backend.core.security import get_current_user
 from backend.users.models import User
-from backend.ai.gemini_service import ask_gemini, ask_gemini_json, gemini_is_configured
+from backend.ai.gemini_service import ask_gemini, ask_gemini_json, gemini_availability
 from backend.ai.models import AIConversation, AIConversationMessage
 
 router = APIRouter()
@@ -67,10 +67,7 @@ def _require_object_list(value: object, field: str) -> list[dict]:
 
 @router.get("/status")
 async def ai_status(current_user: User = Depends(get_current_user)):
-    return {
-        "configured": gemini_is_configured(),
-        "provider": "Google Gemini",
-    }
+    return {**await gemini_availability(), "provider": "Google Gemini"}
 
 
 class ConversationCreate(BaseModel):
